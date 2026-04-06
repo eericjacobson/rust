@@ -975,9 +975,44 @@ impl<'tcx> dyn HirTyLowerer<'tcx> + '_ {
             | PredicateFilter::SelfOnly
             | PredicateFilter::SelfTraitThatDefines(..)
             | PredicateFilter::SelfAndAssociatedTypeBounds => {
+                // 1. Gather hypotheses (e.g., T: Clone) BEFORE we enter the binder map.
+                // This ensures we know if we need the "Extended" logic or "Default" logic.
+                let hypotheses = self.lower_binder_hypotheses(
+                    bound_generic_params,
+                    bound_vars,
+                    overlapping_assoc_item_constraints,
+                );
+
+                // 2. Decide the ClauseKind inside the map_bound closure.
                 let bound = poly_trait_ref.map_bound(|trait_ref| {
-                    ty::ClauseKind::Trait(ty::TraitPredicate { trait_ref, polarity })
+                    let conclusion_trait = ty::TraitPredicate { trait_ref, polarity };
+
+                    if let Some(h_list) = hypotheses {
+                        // --- EXTENDED FUNCTIONALITY ---
+                        // We have bounds like `for<T: Trait>`.
+
+                        // We must convert the raw TraitPredicate into a full ty::Predicate.
+                        let kind =
+                            ty::PredicateKind::Clause(ty::ClauseKind::Trait(conclusion_trait));
+
+                        // DE BRUIJN SHIFT: Since ty::Predicate adds a binder level, we must shift
+                        // indices by 1 so `T` (BoundVar 0) correctly points to the OUTER for<T>.
+                        let shifted_kind = tcx.shift_bound_var_indices(1, kind);
+
+                        // Intern the shifted conclusion into a Predicate pointer.
+                        let conclusion_pred = tcx.mk_predicate(ty::Binder::dummy(shifted_kind));
+
+                        ty::ClauseKind::Implies(ty::ImpliesPredicate {
+                            hypotheses: h_list,
+                            conclusion: conclusion_pred,
+                        })
+                    } else {
+                        // --- DEFAULT FUNCTIONALITY ---
+                        // Standard binder like `for<'a>`. Just return the trait.
+                        ty::ClauseKind::Trait(conclusion_trait)
+                    }
                 });
+
                 let bound = (bound.upcast(tcx), span);
                 // FIXME(-Znext-solver): We can likely remove this hack once the
                 // new trait solver lands. This fixed an overflow in the old solver.
@@ -1101,6 +1136,49 @@ impl<'tcx> dyn HirTyLowerer<'tcx> + '_ {
         }
 
         arg_count
+    }
+
+    fn lower_binder_hypotheses(
+        &self,
+        bound_generic_params: &[hir::GenericParam<'tcx>],
+        bound_vars: &'tcx ty::List<ty::BoundVariableKind<'tcx>>,
+        overlapping_assoc_item_constraints: OverlappingAsssocItemConstraints,
+    ) -> Option<ty::Clauses<'tcx>> {
+        let tcx = self.tcx();
+
+        let hypotheses: Vec<ty::Clause<'tcx>> = bound_generic_params
+            .iter()
+            .enumerate()
+            .filter(|(_, param)| !param.bounds.is_empty())
+            .flat_map(|(i, param)| {
+                let bound_ty = Ty::new_bound(
+                    tcx,
+                    ty::INNERMOST,
+                    ty::BoundTy {
+                        var: ty::BoundVar::from_usize(i),
+                        kind: ty::BoundTyKind::Param(param.def_id.to_def_id()),
+                    },
+                );
+
+                let mut lowered_bounds = Vec::new();
+                self.lower_bounds(
+                    bound_ty,
+                    param.bounds,
+                    &mut lowered_bounds,
+                    bound_vars,
+                    PredicateFilter::All,
+                    overlapping_assoc_item_constraints,
+                );
+
+                lowered_bounds.into_iter().map(|(clause, _span)| clause)
+            })
+            .collect();
+
+        if hypotheses.is_empty() {
+            None
+        } else {
+            Some(tcx.mk_clauses_from_iter(hypotheses.into_iter()))
+        }
     }
 
     /// Lower a monomorphic trait reference given a self type while prohibiting associated item bindings.

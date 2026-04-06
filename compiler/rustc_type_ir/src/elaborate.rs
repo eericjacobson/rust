@@ -239,6 +239,10 @@ impl<I: Interner, O: Elaboratable<I>> Elaborator<I, O> {
             ty::ClauseKind::UnstableFeature(_) => {
                 // Nothing to elaborate
             }
+            ty::ClauseKind::Implies(_) => {
+                // Nothing to elaborate
+                // Maybe elaborate the conclusion here idk.
+            }
         }
     }
 }

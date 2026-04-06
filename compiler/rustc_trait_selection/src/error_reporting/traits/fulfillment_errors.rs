@@ -661,6 +661,13 @@ impl<'a, 'tcx> TypeErrCtxt<'a, 'tcx> {
                         )
                     }
 
+                    ty::PredicateKind::Clause(ty::ClauseKind::Implies(..)) => {
+                        // Honestly have no idea how to properly do this.
+                        todo!()
+                    }
+
+
+
                     ty::PredicateKind::DynCompatible(trait_def_id) => {
                         let violations = self.tcx.dyn_compatibility_violations(trait_def_id);
                         let mut err = report_dyn_incompatibility(

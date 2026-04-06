@@ -53,6 +53,9 @@ pub enum ClauseKind<I: Interner> {
         #[type_visitable(ignore)]
         I::Symbol,
     ),
+
+    /// Represents HRTBs with bounds, e.g., `for<T: Clone> U: Debug`
+    Implies(ty::ImpliesPredicate<I>),
 }
 
 impl<I: Interner> Eq for ClauseKind<I> {}
@@ -148,6 +151,7 @@ impl<I: Interner> fmt::Debug for ClauseKind<I> {
             ClauseKind::UnstableFeature(feature_name) => {
                 write!(f, "UnstableFeature({feature_name:?})")
             }
+            ClauseKind::Implies(p) => p.fmt(f),
         }
     }
 }

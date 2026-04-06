@@ -155,6 +155,10 @@ where
             ty::ClauseKind::ConstEvaluatable(ct) => ct.visit_with(self),
             ty::ClauseKind::WellFormed(term) => term.visit_with(self),
             ty::ClauseKind::UnstableFeature(_) => V::Result::output(),
+            ty::ClauseKind::Implies(ty::ImpliesPredicate { hypotheses, conclusion }) => {
+                try_visit!(hypotheses.visit_with(self));
+                conclusion.visit_with(self)
+            }
         }
     }
 

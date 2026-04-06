@@ -175,6 +175,8 @@ pub trait Interner:
     type Clause: Clause<Self>;
     type Clauses: Clauses<Self>;
 
+    fn mk_clauses_from_iter(self, iter: impl IntoIterator<Item = Self::Clause>) -> Self::Clauses;
+
     fn with_global_cache<R>(self, f: impl FnOnce(&mut search_graph::GlobalCache<Self>) -> R) -> R;
 
     fn canonical_param_env_cache_get_or_insert<R>(

@@ -342,6 +342,14 @@ pub fn structurally_relate_tys<I: Interner, R: TypeRelation<I>>(
             panic!("var types encountered in structurally_relate_tys")
         }
 
+        (ty::Bound(debruijn_a, bound_a), ty::Bound(debruijn_b, bound_b)) => {
+            if debruijn_a == debruijn_b && bound_a == bound_b {
+                Ok(a)
+            } else {
+                Err(TypeError::Sorts(ExpectedFound::new(a, b)))
+            }
+        }
+
         (ty::Bound(..), _) | (_, ty::Bound(..)) => {
             panic!("bound types encountered in structurally_relate_tys")
         }

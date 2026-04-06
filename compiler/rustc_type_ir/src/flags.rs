@@ -414,6 +414,19 @@ impl<I: Interner> FlagComputation<I> {
             ty::PredicateKind::Clause(ty::ClauseKind::WellFormed(term)) => {
                 self.add_term(term);
             }
+            ty::PredicateKind::Clause(ty::ClauseKind::Implies(ty::ImpliesPredicate {
+                hypotheses,
+                conclusion,
+            })) => {
+                // really unsure if this is correct :/
+                for clause in hypotheses.iter() {
+                    let clause_kind = clause.kind().skip_binder();
+                    self.add_predicate_atom(ty::PredicateKind::Clause(clause_kind));
+                }
+
+                let conclusion_kind = conclusion.kind().skip_binder();
+                self.add_predicate_atom(conclusion_kind);
+            }
             ty::PredicateKind::DynCompatible(_def_id) => {}
             ty::PredicateKind::Clause(ty::ClauseKind::ConstEvaluatable(uv)) => {
                 self.add_const(uv);

@@ -837,6 +837,7 @@ pub struct GenericParam<'hir> {
     pub kind: GenericParamKind<'hir>,
     pub colon_span: Option<Span>,
     pub source: GenericParamSource,
+    pub bounds: &'hir [GenericBound<'hir>],
 }
 
 impl<'hir> GenericParam<'hir> {

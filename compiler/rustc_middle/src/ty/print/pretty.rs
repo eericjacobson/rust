@@ -3198,6 +3198,7 @@ define_print! {
             ty::ClauseKind::TypeOutlives(predicate) => predicate.print(p)?,
             ty::ClauseKind::Projection(predicate) => predicate.print(p)?,
             ty::ClauseKind::HostEffect(predicate) => predicate.print(p)?,
+            ty::ClauseKind::Implies(predicate) => predicate.print(p)?,
             ty::ClauseKind::ConstArgHasType(ct, ty) => {
                 write!(p, "the constant `")?;
                 ct.print(p)?;
@@ -3291,6 +3292,19 @@ define_print! {
         write!(p, " -> ")?;
         p.reset_type_limit();
         self.b.print(p)?;
+    }
+
+    ty::ImpliesPredicate<'tcx> {
+        write!(p, "[")?;
+        for (i, clause) in self.hypotheses.iter().enumerate() {
+            if i > 0 {
+                write!(p, ", ")?;
+            }
+            clause.print(p)?;
+        }
+        write!(p, "] => ")?;
+
+        self.conclusion.print(p)?;
     }
 
     ty::NormalizesTo<'tcx> {

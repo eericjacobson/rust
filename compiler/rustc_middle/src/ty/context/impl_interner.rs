@@ -113,6 +113,10 @@ impl<'tcx> Interner for TyCtxt<'tcx> {
     type Clause = Clause<'tcx>;
     type Clauses = ty::Clauses<'tcx>;
 
+    fn mk_clauses_from_iter(self, iter: impl IntoIterator<Item = Self::Clause>) -> Self::Clauses {
+        self.mk_clauses_from_iter(iter.into_iter())
+    }
+
     type Tracked<T: fmt::Debug + Clone> = WithDepNode<T>;
     fn mk_tracked<T: fmt::Debug + Clone>(
         self,

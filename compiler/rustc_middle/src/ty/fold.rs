@@ -234,7 +234,7 @@ impl<'tcx> TyCtxt<'tcx> {
         } else {
             let delegate = FnMutDelegate {
                 regions: &mut replace_regions,
-                types: &mut |b| bug!("unexpected bound ty in binder: {b:?}"),
+                types: &mut |b| Ty::new_bound(self, ty::INNERMOST, b),
                 consts: &mut |b| bug!("unexpected bound ct in binder: {b:?}"),
             };
             let mut replacer = BoundVarReplacer::new(self, delegate);

@@ -198,6 +198,16 @@ pub fn clause_obligations<'tcx>(
             wf.add_wf_preds_for_term(ct.into());
         }
         ty::ClauseKind::UnstableFeature(_) => {}
+
+        ty::ClauseKind::Implies(ty::ImpliesPredicate { hypotheses, conclusion }) => {
+            for hypothesis in hypotheses {
+                wf.out.extend(clause_obligations(infcx, param_env, body_id, hypothesis, span));
+            }
+
+            if let Some(clause) = conclusion.as_clause() {
+                wf.out.extend(clause_obligations(infcx, param_env, body_id, clause, span));
+            }
+        }
     }
 
     wf.normalize(infcx)
@@ -1247,6 +1257,7 @@ pub fn object_region_bounds<'tcx>(
                 | ty::ClauseKind::ConstArgHasType(_, _)
                 | ty::ClauseKind::WellFormed(_)
                 | ty::ClauseKind::UnstableFeature(_)
+                | ty::ClauseKind::Implies(_)
                 | ty::ClauseKind::ConstEvaluatable(_) => None,
             }
         })

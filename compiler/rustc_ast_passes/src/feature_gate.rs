@@ -137,6 +137,10 @@ impl<'a> PostExpansionVisitor<'a> {
             }
         }
 
+        if self.features.non_lifetime_binders() {
+            return;
+        }
+
         for param in params {
             if !param.bounds.is_empty() {
                 let spans: Vec<_> = param.bounds.iter().map(|b| b.span()).collect();

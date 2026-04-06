@@ -22,9 +22,9 @@ mod search_graph;
 mod trait_goals;
 
 use derive_where::derive_where;
-use rustc_type_ir::inherent::*;
 pub use rustc_type_ir::solve::*;
 use rustc_type_ir::{self as ty, Interner, TyVid, TypingMode};
+use rustc_type_ir::{Upcast, inherent::*};
 use tracing::instrument;
 
 pub use self::eval_ctxt::{
@@ -163,6 +163,22 @@ where
                 opaque_types_jank: OpaqueTypesJank::AllGood,
             })
         }
+    }
+
+    #[instrument(level = "trace", skip(self))]
+    fn compute_implies_goal(&mut self, goal: Goal<I, ty::ImpliesPredicate<I>>) -> QueryResult<I> {
+        let Goal { param_env, predicate } = goal;
+        let ty::ImpliesPredicate { hypotheses, conclusion } = predicate;
+
+        let instantiated_hypotheses =
+            self.cx().mk_clauses_from_iter(hypotheses.iter().map(|clause| {
+                ty::Binder::dummy(self.enter_forall(clause.kind(), |_, kind| kind))
+                    .upcast(self.cx())
+            }));
+
+        let new_param_env = param_env.with_added_caller_bounds(self.cx(), instantiated_hypotheses);
+        self.add_goal(GoalSource::Misc, Goal::new(self.cx(), new_param_env, conclusion));
+        self.evaluate_added_goals_and_make_canonical_response(Certainty::Yes)
     }
 
     #[instrument(level = "trace", skip(self))]

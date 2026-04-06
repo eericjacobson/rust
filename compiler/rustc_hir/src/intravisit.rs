@@ -1134,6 +1134,7 @@ pub fn walk_generic_param<'v, V: Visitor<'v>>(
         kind,
         colon_span: _,
         source: _,
+        bounds,
     } = param;
     try_visit!(visitor.visit_id(*hir_id));
     match *name {
@@ -1152,6 +1153,8 @@ pub fn walk_generic_param<'v, V: Visitor<'v>>(
             }
         }
     }
+
+    walk_list!(visitor, visit_param_bound, *bounds);
     V::Result::output()
 }
 

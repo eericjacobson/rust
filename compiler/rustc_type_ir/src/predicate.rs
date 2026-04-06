@@ -997,3 +997,18 @@ impl fmt::Display for BoundConstness {
         }
     }
 }
+
+/// Used to represent higher-ranked trait bounds with where-clauses,
+/// e.g., for<T: Clone> U: Debug becomes Implies([T: Clone], U: Debug).
+#[derive_where(Clone, Copy, Hash, PartialEq, Debug; I: Interner)]
+#[derive(TypeVisitable_Generic, GenericTypeVisitable, TypeFoldable_Generic, Lift_Generic)]
+#[cfg_attr(
+    feature = "nightly",
+    derive(Decodable_NoContext, Encodable_NoContext, HashStable_NoContext)
+)]
+pub struct ImpliesPredicate<I: Interner> {
+    pub hypotheses: I::Clauses,
+    pub conclusion: I::Predicate,
+}
+
+impl<I: Interner> Eq for ImpliesPredicate<I> {}

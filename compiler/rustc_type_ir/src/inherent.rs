@@ -486,6 +486,7 @@ pub trait Predicate<I: Interner<Predicate = Self>>:
             | PredicateKind::Clause(ClauseKind::Projection(_))
             | PredicateKind::Clause(ClauseKind::ConstArgHasType(..))
             | PredicateKind::Clause(ClauseKind::UnstableFeature(_))
+            | PredicateKind::Clause(ClauseKind::Implies(_))
             | PredicateKind::DynCompatible(_)
             | PredicateKind::Subtype(_)
             | PredicateKind::Coerce(_)
@@ -606,6 +607,7 @@ pub trait AdtDef<I: Interner>: Copy + Debug + Hash + Eq {
 
 pub trait ParamEnv<I: Interner>: Copy + Debug + Hash + Eq + TypeFoldable<I> {
     fn caller_bounds(self) -> impl SliceLike<Item = I::Clause>;
+    fn with_added_caller_bounds(self, cx: I, clauses: I::Clauses) -> Self;
 }
 
 pub trait Features<I: Interner>: Copy {

@@ -92,7 +92,7 @@ pub use self::pattern::{Pattern, PatternKind};
 pub use self::predicate::{
     AliasTerm, ArgOutlivesPredicate, Clause, ClauseKind, CoercePredicate, ExistentialPredicate,
     ExistentialPredicateStableCmpExt, ExistentialProjection, ExistentialTraitRef,
-    HostEffectPredicate, NormalizesTo, OutlivesPredicate, PolyCoercePredicate,
+    HostEffectPredicate, ImpliesPredicate, NormalizesTo, OutlivesPredicate, PolyCoercePredicate,
     PolyExistentialPredicate, PolyExistentialProjection, PolyExistentialTraitRef,
     PolyProjectionPredicate, PolyRegionOutlivesPredicate, PolySubtypePredicate, PolyTraitPredicate,
     PolyTraitRef, PolyTypeOutlivesPredicate, Predicate, PredicateKind, ProjectionPredicate,
@@ -926,6 +926,17 @@ pub struct ParamEnv<'tcx> {
 impl<'tcx> rustc_type_ir::inherent::ParamEnv<TyCtxt<'tcx>> for ParamEnv<'tcx> {
     fn caller_bounds(self) -> impl inherent::SliceLike<Item = ty::Clause<'tcx>> {
         self.caller_bounds()
+    }
+
+    fn with_added_caller_bounds(
+        self,
+        cx: TyCtxt<'tcx>,
+        clauses: <TyCtxt<'tcx> as Interner>::Clauses,
+    ) -> Self {
+        let combined_bounds =
+            cx.mk_clauses_from_iter(self.caller_bounds.iter().chain(clauses.iter()));
+
+        Self::new(combined_bounds)
     }
 }
 
