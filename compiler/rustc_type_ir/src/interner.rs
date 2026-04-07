@@ -13,7 +13,9 @@ use crate::lang_items::{SolverAdtLangItem, SolverLangItem, SolverTraitLangItem};
 use crate::relate::Relate;
 use crate::solve::{CanonicalInput, Certainty, ExternalConstraintsData, QueryResult, inspect};
 use crate::visit::{Flags, TypeVisitable};
-use crate::{self as ty, CanonicalParamEnvCacheEntry, search_graph};
+use crate::{
+    self as ty, CanonicalParamEnvCacheEntry, TypeSuperFoldable, TypeSuperVisitable, search_graph,
+};
 
 #[cfg_attr(feature = "nightly", rustc_diagnostic_item = "type_ir_interner")]
 pub trait Interner:
@@ -108,6 +110,17 @@ pub trait Interner:
         self,
         data: ExternalConstraintsData<Self>,
     ) -> Self::ExternalConstraints;
+
+    type Implication: Copy
+        + Debug
+        + Hash
+        + Eq
+        + TypeFoldable<Self>
+        + TypeSuperFoldable<Self>
+        + TypeSuperVisitable<Self>
+        + Deref<Target = ty::ImplicationData<Self>>;
+
+    fn mk_implication(self, data: ty::ImplicationData<Self>) -> Self::Implication;
 
     type DepNodeIndex;
     type Tracked<T: Debug + Clone>: Debug;

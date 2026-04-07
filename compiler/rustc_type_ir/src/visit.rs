@@ -127,6 +127,10 @@ pub trait TypeVisitor<I: Interner>: Sized {
     fn visit_error(&mut self, _guar: I::ErrorGuaranteed) -> Self::Result {
         Self::Result::output()
     }
+
+    fn visit_implication(&mut self, i: I::Implication) -> Self::Result {
+        i.super_visit_with(self)
+    }
 }
 
 ///////////////////////////////////////////////////////////////////////////

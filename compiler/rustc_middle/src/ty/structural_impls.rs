@@ -549,6 +549,60 @@ impl<'tcx> TypeVisitable<TyCtxt<'tcx>> for ty::Clause<'tcx> {
     }
 }
 
+impl<'tcx> TypeFoldable<TyCtxt<'tcx>> for ty::Implication<'tcx> {
+    fn try_fold_with<F: FallibleTypeFolder<TyCtxt<'tcx>>>(
+        self,
+        folder: &mut F,
+    ) -> Result<Self, F::Error> {
+        folder.try_fold_implication(self)
+    }
+
+    fn fold_with<F: TypeFolder<TyCtxt<'tcx>>>(self, folder: &mut F) -> Self {
+        folder.fold_implication(self)
+    }
+}
+
+impl<'tcx> TypeVisitable<TyCtxt<'tcx>> for ty::Implication<'tcx> {
+    fn visit_with<V: TypeVisitor<TyCtxt<'tcx>>>(&self, visitor: &mut V) -> V::Result {
+        visitor.visit_implication(*self)
+    }
+}
+
+impl<'tcx> TypeSuperFoldable<TyCtxt<'tcx>> for ty::Implication<'tcx> {
+    fn try_super_fold_with<F: FallibleTypeFolder<TyCtxt<'tcx>>>(
+        self,
+        folder: &mut F,
+    ) -> Result<Self, F::Error> {
+        let inner = *self;
+        let new_inner = inner.try_fold_with(folder)?;
+
+        if inner == new_inner {
+            Ok(self)
+        } else {
+            let implication = folder.cx().mk_implication(new_inner);
+            Ok(implication)
+        }
+    }
+
+    fn super_fold_with<F: TypeFolder<TyCtxt<'tcx>>>(self, folder: &mut F) -> Self {
+        let inner = *self;
+        let new_inner = inner.fold_with(folder);
+
+        if inner == new_inner {
+            self
+        } else {
+            let implication = folder.cx().mk_implication(new_inner);
+            implication
+        }
+    }
+}
+
+impl<'tcx> ty::TypeSuperVisitable<TyCtxt<'tcx>> for ty::Implication<'tcx> {
+    fn super_visit_with<V: TypeVisitor<TyCtxt<'tcx>>>(&self, visitor: &mut V) -> V::Result {
+        self.visit_with(visitor)
+    }
+}
+
 impl<'tcx> TypeSuperFoldable<TyCtxt<'tcx>> for ty::Predicate<'tcx> {
     fn try_super_fold_with<F: FallibleTypeFolder<TyCtxt<'tcx>>>(
         self,

@@ -44,6 +44,7 @@ mod fold;
 mod generic_arg;
 #[cfg(not(feature = "nightly"))]
 mod generic_visit;
+mod implication;
 mod infer_ctxt;
 mod interner;
 mod opaque_ty;
@@ -69,6 +70,7 @@ pub use fold::*;
 pub use generic_arg::*;
 #[cfg(not(feature = "nightly"))]
 pub use generic_visit::*;
+pub use implication::*;
 pub use infer_ctxt::*;
 pub use interner::*;
 pub use opaque_ty::*;

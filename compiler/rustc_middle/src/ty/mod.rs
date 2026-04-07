@@ -84,6 +84,7 @@ pub use self::context::{
     CtxtInterners, CurrentGcx, Feed, FreeRegionInfo, GlobalCtxt, Lift, TyCtxt, TyCtxtFeed, tls,
 };
 pub use self::fold::*;
+pub use self::implication::Implication;
 pub use self::instance::{Instance, InstanceKind, ReifyReason};
 pub(crate) use self::list::RawList;
 pub use self::list::{List, ListWithCachedTypeInfo};
@@ -155,6 +156,7 @@ mod erase_regions;
 mod fold;
 mod generic_args;
 mod generics;
+mod implication;
 mod impls_ty;
 mod instance;
 mod intrinsic;
