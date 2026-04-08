@@ -154,6 +154,7 @@ where
             }
             ty::ClauseKind::ConstEvaluatable(ct) => ct.visit_with(self),
             ty::ClauseKind::WellFormed(term) => term.visit_with(self),
+            ty::ClauseKind::Implies(implication) => implication.visit_with(self),
             ty::ClauseKind::UnstableFeature(_) => V::Result::output(),
         }
     }

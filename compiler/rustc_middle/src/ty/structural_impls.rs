@@ -573,10 +573,10 @@ impl<'tcx> TypeSuperFoldable<TyCtxt<'tcx>> for ty::Implication<'tcx> {
         self,
         folder: &mut F,
     ) -> Result<Self, F::Error> {
-        let inner = *self;
-        let new_inner = inner.try_fold_with(folder)?;
+        let inner = &*self;
+        let new_inner = inner.clone().try_fold_with(folder)?;
 
-        if inner == new_inner {
+        if inner == &new_inner {
             Ok(self)
         } else {
             let implication = folder.cx().mk_implication(new_inner);
@@ -585,10 +585,10 @@ impl<'tcx> TypeSuperFoldable<TyCtxt<'tcx>> for ty::Implication<'tcx> {
     }
 
     fn super_fold_with<F: TypeFolder<TyCtxt<'tcx>>>(self, folder: &mut F) -> Self {
-        let inner = *self;
-        let new_inner = inner.fold_with(folder);
+        let inner = &*self;
+        let new_inner = inner.clone().fold_with(folder);
 
-        if inner == new_inner {
+        if inner == &new_inner {
             self
         } else {
             let implication = folder.cx().mk_implication(new_inner);

@@ -1134,6 +1134,7 @@ pub fn walk_generic_param<'v, V: Visitor<'v>>(
         kind,
         colon_span: _,
         source: _,
+        bounds: _,
     } = param;
     try_visit!(visitor.visit_id(*hir_id));
     match *name {

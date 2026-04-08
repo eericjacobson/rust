@@ -1,5 +1,6 @@
 use std::iter;
 
+use rustc_type_ir::UpcastFrom;
 pub use rustc_type_ir::relate::*;
 
 use crate::ty::error::{ExpectedFound, TypeError};
@@ -175,5 +176,50 @@ impl<'tcx> Relate<TyCtxt<'tcx>> for ty::Term<'tcx> {
             (ty::TermKind::Const(a), ty::TermKind::Const(b)) => relation.relate(a, b)?.into(),
             _ => return Err(TypeError::Mismatch),
         })
+    }
+}
+
+impl<'tcx> Relate<TyCtxt<'tcx>> for ty::Clause<'tcx> {
+    fn relate<R: TypeRelation<TyCtxt<'tcx>>>(
+        relation: &mut R,
+        a: Self,
+        b: Self,
+    ) -> RelateResult<'tcx, Self> {
+        Ok(ty::Clause::upcast_from(
+            relation.relate(a.kind(), b.kind())?.skip_binder(),
+            relation.cx(),
+        ))
+    }
+}
+
+impl<'tcx> Relate<TyCtxt<'tcx>> for ty::Clauses<'tcx> {
+    fn relate<R: TypeRelation<TyCtxt<'tcx>>>(
+        relation: &mut R,
+        a: Self,
+        b: Self,
+    ) -> RelateResult<'tcx, Self> {
+        if a.len() != b.len() {
+            return Err(TypeError::Mismatch);
+        }
+
+        let tcx = relation.cx();
+        let related_clauses = std::iter::zip(a.iter(), b.iter())
+            .map(|(a_clause, b_clause)| relation.relate(a_clause, b_clause))
+            .collect::<RelateResult<'tcx, Vec<_>>>()?;
+
+        Ok(tcx.mk_clauses(&related_clauses))
+    }
+}
+
+impl<'tcx> Relate<TyCtxt<'tcx>> for ty::Implication<'tcx> {
+    fn relate<R: TypeRelation<TyCtxt<'tcx>>>(
+        relation: &mut R,
+        a: Self,
+        b: Self,
+    ) -> RelateResult<'tcx, Self> {
+        let old_data = &*a;
+        let new_data = Relate::relate(relation, *old_data, *b.data())?;
+
+        Ok(if old_data == &new_data { a } else { relation.cx().mk_implication(new_data) })
     }
 }

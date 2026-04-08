@@ -3,7 +3,7 @@ use rustc_hir::def_id::DefId;
 use rustc_type_ir::data_structures::DelayedMap;
 
 use crate::ty::{
-    self, Binder, BoundTy, Ty, TyCtxt, TypeFoldable, TypeFolder, TypeSuperFoldable,
+    self, Binder, BoundTy, Const, Ty, TyCtxt, TypeFoldable, TypeFolder, TypeSuperFoldable,
     TypeVisitableExt,
 };
 
@@ -234,8 +234,8 @@ impl<'tcx> TyCtxt<'tcx> {
         } else {
             let delegate = FnMutDelegate {
                 regions: &mut replace_regions,
-                types: &mut |b| bug!("unexpected bound ty in binder: {b:?}"),
-                consts: &mut |b| bug!("unexpected bound ct in binder: {b:?}"),
+                types: &mut |b| Ty::new_bound(self, ty::INNERMOST, b),
+                consts: &mut |b| Const::new_bound(self, ty::INNERMOST, b),
             };
             let mut replacer = BoundVarReplacer::new(self, delegate);
             value.fold_with(&mut replacer)

@@ -118,6 +118,8 @@ pub trait Interner:
         + TypeFoldable<Self>
         + TypeSuperFoldable<Self>
         + TypeSuperVisitable<Self>
+        + Flags
+        + Relate<Self>
         + Deref<Target = ty::ImplicationData<Self>>;
 
     fn mk_implication(self, data: ty::ImplicationData<Self>) -> Self::Implication;

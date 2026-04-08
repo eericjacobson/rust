@@ -331,6 +331,7 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
                 pure_wrt_drop: p.pure_wrt_drop,
                 source: hir::GenericParamSource::Generics,
                 span,
+                bounds: &[],
             }
         }));
 

@@ -431,6 +431,14 @@ impl<I: Interner> FlagComputation<I> {
                 self.add_term(t2);
             }
             ty::PredicateKind::Clause(ty::ClauseKind::UnstableFeature(_sym)) => {}
+            ty::PredicateKind::Clause(ty::ClauseKind::Implies(implication)) => {
+                for hypothesis in implication.hypotheses.iter() {
+                    self.add_predicate_atom(ty::PredicateKind::Clause(
+                        hypothesis.kind().skip_binder(),
+                    ));
+                }
+                self.add_predicate_atom(implication.conclusion);
+            }
             ty::PredicateKind::Ambiguous => {}
         }
     }

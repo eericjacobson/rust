@@ -975,9 +975,27 @@ impl<'tcx> dyn HirTyLowerer<'tcx> + '_ {
             | PredicateFilter::SelfOnly
             | PredicateFilter::SelfTraitThatDefines(..)
             | PredicateFilter::SelfAndAssociatedTypeBounds => {
+                let hypotheses = self.lower_binder_hypotheses(
+                    bound_generic_params,
+                    bound_vars,
+                    overlapping_assoc_item_constraints,
+                );
+
                 let bound = poly_trait_ref.map_bound(|trait_ref| {
-                    ty::ClauseKind::Trait(ty::TraitPredicate { trait_ref, polarity })
+                    let conclusion_trait = ty::TraitPredicate { trait_ref, polarity };
+
+                    if let Some(h_list) = hypotheses {
+                        ty::ClauseKind::Implies(tcx.mk_implication(ty::ImplicationData {
+                            hypotheses: h_list,
+                            conclusion: ty::PredicateKind::Clause(ty::ClauseKind::Trait(
+                                conclusion_trait,
+                            )),
+                        }))
+                    } else {
+                        ty::ClauseKind::Trait(conclusion_trait)
+                    }
                 });
+
                 let bound = (bound.upcast(tcx), span);
                 // FIXME(-Znext-solver): We can likely remove this hack once the
                 // new trait solver lands. This fixed an overflow in the old solver.
@@ -1101,6 +1119,49 @@ impl<'tcx> dyn HirTyLowerer<'tcx> + '_ {
         }
 
         arg_count
+    }
+
+    /// Extracts HIR bounds from binder parameters and lowers them into ty Clauses.
+    fn lower_binder_hypotheses(
+        &self,
+        bound_generic_params: &[hir::GenericParam<'tcx>],
+        bound_vars: &'tcx ty::List<ty::BoundVariableKind<'tcx>>,
+        overlapping_assoc_item_constraints: OverlappingAsssocItemConstraints,
+    ) -> Option<ty::Clauses<'tcx>> {
+        let tcx = self.tcx();
+        let mut hypotheses = Vec::new();
+
+        for (i, param) in bound_generic_params.iter().enumerate() {
+            if param.bounds.is_empty() {
+                continue;
+            }
+
+            // Create the mathematical 'T' (BoundVar 0) for this parameter
+            let bound_ty = Ty::new_bound(
+                tcx,
+                ty::INNERMOST,
+                ty::BoundTy {
+                    var: ty::BoundVar::from_usize(i),
+                    kind: ty::BoundTyKind::Param(param.def_id.to_def_id()),
+                },
+            );
+
+            // Use the built-in helper to lower HIR bounds into ty Clauses
+            self.lower_bounds(
+                bound_ty,
+                param.bounds,
+                &mut hypotheses,
+                bound_vars,
+                PredicateFilter::All,
+                overlapping_assoc_item_constraints,
+            );
+        }
+
+        if hypotheses.is_empty() {
+            None
+        } else {
+            Some(tcx.mk_clauses_from_iter(hypotheses.into_iter().map(|(c, _)| c)))
+        }
     }
 
     /// Lower a monomorphic trait reference given a self type while prohibiting associated item bindings.

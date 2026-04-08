@@ -81,6 +81,7 @@ pub fn expand_trait_aliases<'tcx>(
             | ty::ClauseKind::WellFormed(_)
             | ty::ClauseKind::ConstEvaluatable(_)
             | ty::ClauseKind::UnstableFeature(_)
+            | ty::ClauseKind::Implies(_)
             | ty::ClauseKind::HostEffect(..) => {}
         }
     }

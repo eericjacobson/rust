@@ -1038,26 +1038,38 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
             kind: hir::GenericParamKind::Lifetime { kind },
             colon_span: None,
             source,
+            bounds: &[],
         })
     }
 
-    /// Lowers a lifetime binder that defines `generic_params`, returning the corresponding HIR
+    /// Lowers a generic binder that defines `generic_params`, returning the corresponding HIR
     /// nodes. The returned list includes any "extra" lifetime parameters that were added by the
     /// name resolver owing to lifetime elision; this also populates the resolver's node-id->def-id
     /// map, so that later calls to `opt_node_id_to_def_id` that refer to these extra lifetime
     /// parameters will be successful.
     #[instrument(level = "debug", skip(self), ret)]
-    #[inline]
-    fn lower_lifetime_binder(
+    fn lower_generic_binder(
         &mut self,
         binder: NodeId,
-        generic_params: &[GenericParam],
+        params: &[ast::GenericParam],
+        rbp: RelaxedBoundPolicy<'_>,
+        itctx: ImplTraitContext,
     ) -> &'hir [hir::GenericParam<'hir>] {
-        // Start by creating params for extra lifetimes params, as this creates the definitions
-        // that may be referred to by the AST inside `generic_params`.
-        let extra_lifetimes = self.resolver.extra_lifetime_params(binder);
-        debug!(?extra_lifetimes);
-        let extra_lifetimes: Vec<_> = extra_lifetimes
+        let extra_lifetimes_res = self.resolver.extra_lifetime_params(binder);
+
+        // 1. Lower explicit params (T: Clone)
+        let explicit_params: Vec<_> = params
+            .iter()
+            .map(|p| {
+                let mut hir_p = self.lower_generic_param(p, hir::GenericParamSource::Binder);
+                // We attach the bounds directly to the HIR parameter!
+                hir_p.bounds = self.lower_param_bounds(&p.bounds, rbp, itctx);
+                hir_p
+            })
+            .collect();
+
+        // 2. Lower elided lifetimes ('a)
+        let extra_lifetimes: Vec<_> = extra_lifetimes_res
             .into_iter()
             .filter_map(|(ident, node_id, res)| {
                 self.lifetime_res_to_generic_param(
@@ -1068,10 +1080,8 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
                 )
             })
             .collect();
-        let arena = self.arena;
-        let explicit_generic_params =
-            self.lower_generic_params_mut(generic_params, hir::GenericParamSource::Binder);
-        arena.alloc_from_iter(explicit_generic_params.chain(extra_lifetimes.into_iter()))
+
+        self.arena.alloc_from_iter(explicit_params.into_iter().chain(extra_lifetimes))
     }
 
     fn with_dyn_type_scope<T>(&mut self, in_scope: bool, f: impl FnOnce(&mut Self) -> T) -> T {
@@ -1498,7 +1508,12 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
                 hir::TyKind::Path(path)
             }
             TyKind::FnPtr(f) => {
-                let generic_params = self.lower_lifetime_binder(t.id, &f.generic_params);
+                let generic_params = self.lower_generic_binder(
+                    t.id,
+                    &f.generic_params,
+                    RelaxedBoundPolicy::Allowed,
+                    ImplTraitContext::Disallowed(ImplTraitPosition::Bound),
+                );
                 hir::TyKind::FnPtr(self.arena.alloc(hir::FnPtrTy {
                     generic_params,
                     safety: self.lower_safety(f.safety, hir::Safety::Safe),
@@ -1508,7 +1523,12 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
                 }))
             }
             TyKind::UnsafeBinder(f) => {
-                let generic_params = self.lower_lifetime_binder(t.id, &f.generic_params);
+                let generic_params = self.lower_generic_binder(
+                    t.id,
+                    &f.generic_params,
+                    RelaxedBoundPolicy::Allowed,
+                    ImplTraitContext::Disallowed(ImplTraitPosition::Bound),
+                );
                 hir::TyKind::UnsafeBinder(self.arena.alloc(hir::UnsafeBinderTy {
                     generic_params,
                     inner_ty: self.lower_ty_alloc(&f.inner_ty, itctx),
@@ -2156,6 +2176,7 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
             kind,
             colon_span: param.colon_span.map(|s| self.lower_span(s)),
             source,
+            bounds: &[],
         };
         self.lower_attrs(hir_id, param_attrs, param_span, Target::from_generic_param(&param));
         param
@@ -2268,7 +2289,7 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
         itctx: ImplTraitContext,
     ) -> hir::PolyTraitRef<'hir> {
         let bound_generic_params =
-            self.lower_lifetime_binder(trait_ref.ref_id, bound_generic_params);
+            self.lower_generic_binder(trait_ref.ref_id, bound_generic_params, rbp, itctx);
         let trait_ref = self.lower_trait_ref(*modifiers, trait_ref, itctx);
         let modifiers = self.lower_trait_bound_modifiers(*modifiers);
 
@@ -2407,6 +2428,7 @@ impl<'hir, R: ResolverAstLoweringExt<'hir>> LoweringContext<'_, 'hir, R> {
             kind: hir::GenericParamKind::Type { default: None, synthetic: true },
             colon_span: None,
             source: hir::GenericParamSource::Generics,
+            bounds: &[],
         };
 
         let preds = self.lower_generic_bound_predicate(

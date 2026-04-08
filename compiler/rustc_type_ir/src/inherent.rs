@@ -484,6 +484,7 @@ pub trait Predicate<I: Interner<Predicate = Self>>:
             | PredicateKind::Clause(ClauseKind::Projection(_))
             | PredicateKind::Clause(ClauseKind::ConstArgHasType(..))
             | PredicateKind::Clause(ClauseKind::UnstableFeature(_))
+            | PredicateKind::Clause(ClauseKind::Implies(_))
             | PredicateKind::DynCompatible(_)
             | PredicateKind::Subtype(_)
             | PredicateKind::Coerce(_)
@@ -510,6 +511,7 @@ pub trait Clause<I: Interner<Clause = Self>>:
     + UpcastFrom<I, ty::Binder<I, ty::ProjectionPredicate<I>>>
     + IntoKind<Kind = ty::Binder<I, ty::ClauseKind<I>>>
     + Elaboratable<I>
+    + Relate<I>
 {
     fn as_predicate(self) -> I::Predicate;
 
@@ -551,6 +553,7 @@ pub trait Clauses<I: Interner<Clauses = Self>>:
     + Eq
     + TypeSuperVisitable<I>
     + TypeSuperFoldable<I>
+    + Relate<I>
     + Flags
     + SliceLike<Item = I::Clause>
 {
@@ -604,6 +607,7 @@ pub trait AdtDef<I: Interner>: Copy + Debug + Hash + Eq {
 
 pub trait ParamEnv<I: Interner>: Copy + Debug + Hash + Eq + TypeFoldable<I> {
     fn caller_bounds(self) -> impl SliceLike<Item = I::Clause>;
+    fn with_added_caller_bounds(self, cx: I, clauses: I::Clauses) -> Self;
 }
 
 pub trait Features<I: Interner>: Copy {

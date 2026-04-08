@@ -638,3 +638,162 @@ impl<I: Interner> Relate<I> for ty::TraitPredicate<I> {
         Ok(ty::TraitPredicate { trait_ref, polarity: a.polarity })
     }
 }
+
+impl<I: Interner> Relate<I> for ty::ImplicationData<I> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::ImplicationData<I>,
+        b: ty::ImplicationData<I>,
+    ) -> RelateResult<I, ty::ImplicationData<I>> {
+        Ok(ty::ImplicationData {
+            hypotheses: relation.relate(a.hypotheses, b.hypotheses)?,
+            conclusion: relation.relate(a.conclusion, b.conclusion)?,
+        })
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::PredicateKind<I> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::PredicateKind<I>,
+        b: ty::PredicateKind<I>,
+    ) -> RelateResult<I, ty::PredicateKind<I>> {
+        match (a, b) {
+            (ty::PredicateKind::Clause(a), ty::PredicateKind::Clause(b)) => {
+                Ok(ty::PredicateKind::Clause(relation.relate(a, b)?))
+            }
+            (ty::PredicateKind::Subtype(a), ty::PredicateKind::Subtype(b)) => {
+                Ok(ty::PredicateKind::Subtype(relation.relate(a, b)?))
+            }
+            (ty::PredicateKind::Coerce(a), ty::PredicateKind::Coerce(b)) => {
+                Ok(ty::PredicateKind::Coerce(relation.relate(a, b)?))
+            }
+            (ty::PredicateKind::DynCompatible(a), ty::PredicateKind::DynCompatible(b))
+                if a == b =>
+            {
+                Ok(ty::PredicateKind::DynCompatible(a))
+            }
+            (ty::PredicateKind::ConstEquate(a1, a2), ty::PredicateKind::ConstEquate(b1, b2)) => Ok(
+                ty::PredicateKind::ConstEquate(relation.relate(a1, b1)?, relation.relate(a2, b2)?),
+            ),
+            (ty::PredicateKind::NormalizesTo(a), ty::PredicateKind::NormalizesTo(b)) => {
+                Ok(ty::PredicateKind::NormalizesTo(relation.relate(a, b)?))
+            }
+            (
+                ty::PredicateKind::AliasRelate(a1, a2, dir_a),
+                ty::PredicateKind::AliasRelate(b1, b2, dir_b),
+            ) if dir_a == dir_b => Ok(ty::PredicateKind::AliasRelate(
+                relation.relate(a1, b1)?,
+                relation.relate(a2, b2)?,
+                dir_a,
+            )),
+            (ty::PredicateKind::Ambiguous, ty::PredicateKind::Ambiguous) => {
+                Ok(ty::PredicateKind::Ambiguous)
+            }
+            _ => Err(TypeError::Mismatch),
+        }
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::ClauseKind<I> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::ClauseKind<I>,
+        b: ty::ClauseKind<I>,
+    ) -> RelateResult<I, ty::ClauseKind<I>> {
+        match (a, b) {
+            (ty::ClauseKind::Trait(a), ty::ClauseKind::Trait(b)) => {
+                Ok(ty::ClauseKind::Trait(relation.relate(a, b)?))
+            }
+            (ty::ClauseKind::Projection(a), ty::ClauseKind::Projection(b)) => {
+                Ok(ty::ClauseKind::Projection(relation.relate(a, b)?))
+            }
+            (ty::ClauseKind::TypeOutlives(a), ty::ClauseKind::TypeOutlives(b)) => {
+                Ok(ty::ClauseKind::TypeOutlives(relation.relate(a, b)?))
+            }
+            (ty::ClauseKind::RegionOutlives(a), ty::ClauseKind::RegionOutlives(b)) => {
+                Ok(ty::ClauseKind::RegionOutlives(relation.relate(a, b)?))
+            }
+            (ty::ClauseKind::WellFormed(a), ty::ClauseKind::WellFormed(b)) => {
+                Ok(ty::ClauseKind::WellFormed(relation.relate(a, b)?))
+            }
+            (ty::ClauseKind::Implies(a), ty::ClauseKind::Implies(b)) => {
+                Ok(ty::ClauseKind::Implies(relation.relate(a, b)?))
+            }
+            _ if a == b => Ok(a),
+            _ => Err(TypeError::Mismatch),
+        }
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::SubtypePredicate<I> {
+    fn relate<R: TypeRelation<I>>(relation: &mut R, a: Self, b: Self) -> RelateResult<I, Self> {
+        if a.a_is_expected != b.a_is_expected {
+            return Err(TypeError::Mismatch);
+        }
+        Ok(Self {
+            a_is_expected: a.a_is_expected,
+            a: relation.relate(a.a, b.a)?,
+            b: relation.relate(a.b, b.b)?,
+        })
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::NormalizesTo<I> {
+    fn relate<R: TypeRelation<I>>(relation: &mut R, a: Self, b: Self) -> RelateResult<I, Self> {
+        Ok(Self {
+            alias: relation.relate(a.alias, b.alias)?,
+            term: relation.relate(a.term, b.term)?,
+        })
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::CoercePredicate<I> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::CoercePredicate<I>,
+        b: ty::CoercePredicate<I>,
+    ) -> RelateResult<I, ty::CoercePredicate<I>> {
+        Ok(ty::CoercePredicate { a: relation.relate(a.a, b.a)?, b: relation.relate(a.b, b.b)? })
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::ProjectionPredicate<I> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::ProjectionPredicate<I>,
+        b: ty::ProjectionPredicate<I>,
+    ) -> RelateResult<I, ty::ProjectionPredicate<I>> {
+        Ok(ty::ProjectionPredicate {
+            projection_term: relation.relate(a.projection_term, b.projection_term)?,
+            term: relation.relate(a.term, b.term)?,
+        })
+    }
+}
+
+impl<I: Interner, T: Relate<I>> Relate<I> for ty::OutlivesPredicate<I, T> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::OutlivesPredicate<I, T>,
+        b: ty::OutlivesPredicate<I, T>,
+    ) -> RelateResult<I, ty::OutlivesPredicate<I, T>> {
+        Ok(ty::OutlivesPredicate(relation.relate(a.0, b.0)?, relation.relate(a.1, b.1)?))
+    }
+}
+
+impl<I: Interner> Relate<I> for ty::HostEffectPredicate<I> {
+    fn relate<R: TypeRelation<I>>(
+        relation: &mut R,
+        a: ty::HostEffectPredicate<I>,
+        b: ty::HostEffectPredicate<I>,
+    ) -> RelateResult<I, ty::HostEffectPredicate<I>> {
+        if a.constness != b.constness {
+            return Err(TypeError::Mismatch);
+        }
+
+        Ok(ty::HostEffectPredicate {
+            trait_ref: relation.relate(a.trait_ref, b.trait_ref)?,
+            constness: a.constness,
+        })
+    }
+}

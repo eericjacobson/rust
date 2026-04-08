@@ -708,6 +708,16 @@ impl<'a, 'tcx> TypeErrCtxt<'a, 'tcx> {
                         }
                     }
 
+                    ty::PredicateKind::Clause(ty::ClauseKind::Implies(_)) => {
+                        let predicate = self.resolve_vars_if_possible(obligation.predicate);
+
+                        self.dcx().struct_span_err(
+                            span,
+                            format!("the requirement `{predicate}` is not satisfied"),
+                        )
+                    }
+
+
                     // Errors for `ConstEvaluatable` predicates show up as
                     // `SelectionError::ConstEvalFailure`,
                     // not `Unimplemented`.

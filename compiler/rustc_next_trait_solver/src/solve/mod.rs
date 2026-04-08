@@ -166,6 +166,19 @@ where
     }
 
     #[instrument(level = "trace", skip(self))]
+    fn compute_implies_goal(&mut self, goal: Goal<I, I::Implication>) -> QueryResult<I> {
+        let Goal { param_env, predicate } = goal;
+
+        let hypotheses = predicate.hypotheses;
+        let conclusion = predicate.conclusion;
+
+        let new_param_env = param_env.with_added_caller_bounds(self.cx(), hypotheses);
+
+        self.add_goal(GoalSource::Misc, Goal::new(self.cx(), new_param_env, conclusion));
+        self.evaluate_added_goals_and_make_canonical_response(Certainty::Yes)
+    }
+
+    #[instrument(level = "trace", skip(self))]
     fn compute_const_evaluatable_goal(
         &mut self,
         Goal { param_env, predicate: ct }: Goal<I, I::Const>,

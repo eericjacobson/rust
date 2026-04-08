@@ -53,6 +53,9 @@ pub enum ClauseKind<I: Interner> {
         #[type_visitable(ignore)]
         I::Symbol,
     ),
+
+    /// `where for<T: 'r + A>.
+    Implies(I::Implication),
 }
 
 impl<I: Interner> Eq for ClauseKind<I> {}
@@ -148,6 +151,7 @@ impl<I: Interner> fmt::Debug for ClauseKind<I> {
             ClauseKind::UnstableFeature(feature_name) => {
                 write!(f, "UnstableFeature({feature_name:?})")
             }
+            ClauseKind::Implies(i) => i.fmt(f),
         }
     }
 }

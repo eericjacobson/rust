@@ -3222,6 +3222,15 @@ define_print! {
             ty::ClauseKind::UnstableFeature(symbol) => {
                 write!(p, "feature({symbol}) is enabled")?;
             }
+            ty::ClauseKind::Implies(implication) => {
+                write!(p, "[")?;
+                for (i, hypothesis) in implication.hypotheses.iter().enumerate() {
+                    if i > 0 { write!(p, ", ")?; }
+                    hypothesis.print(p)?;
+                }
+                write!(p, "] => ")?;
+                implication.conclusion.print(p)?;
+            }
         }
     }
 
