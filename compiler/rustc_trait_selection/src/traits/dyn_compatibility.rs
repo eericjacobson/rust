@@ -248,6 +248,7 @@ fn predicate_references_self<'tcx>(
         | ty::ClauseKind::ConstEvaluatable(..)
         | ty::ClauseKind::HostEffect(..)
         | ty::ClauseKind::UnstableFeature(_)
+        | ty::ClauseKind::Implies(..)
          => None,
     }
 }
@@ -304,6 +305,7 @@ fn generics_require_sized_self(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
         | ty::ClauseKind::WellFormed(_)
         | ty::ClauseKind::ConstEvaluatable(_)
         | ty::ClauseKind::UnstableFeature(_)
+        | ty::ClauseKind::Implies(..)
         | ty::ClauseKind::HostEffect(..) => false,
     })
 }

@@ -586,6 +586,9 @@ where
             ty::PredicateKind::Clause(ty::ClauseKind::UnstableFeature(symbol)) => {
                 ecx.compute_unstable_feature_goal(param_env, symbol)
             }
+            ty::PredicateKind::Clause(ty::ClauseKind::Implies(assumptions, conclusion)) => {
+                ecx.compute_implies_goal(Goal { param_env, predicate: (assumptions, conclusion) } )
+            }
             ty::PredicateKind::Subtype(predicate) => {
                 ecx.compute_subtype_goal(Goal { param_env, predicate })
             }

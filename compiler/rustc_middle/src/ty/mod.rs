@@ -927,6 +927,13 @@ impl<'tcx> rustc_type_ir::inherent::ParamEnv<TyCtxt<'tcx>> for ParamEnv<'tcx> {
     fn caller_bounds(self) -> impl inherent::SliceLike<Item = ty::Clause<'tcx>> {
         self.caller_bounds()
     }
+    
+    fn with_added_clauses(self, cx: TyCtxt<'tcx>, clauses: <TyCtxt<'tcx> as Interner>::Clauses) -> Self {
+        let combined_bounds =
+            cx.mk_clauses_from_iter(self.caller_bounds().iter().chain(clauses.iter()));
+
+        Self::new(combined_bounds)
+    }
 }
 
 impl<'tcx> ParamEnv<'tcx> {

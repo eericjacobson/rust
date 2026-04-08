@@ -432,6 +432,9 @@ impl<'a, 'tcx> ObligationProcessor for FulfillProcessor<'a, 'tcx> {
                 ty::PredicateKind::AliasRelate(..) => {
                     bug!("AliasRelate is only used by the new solver")
                 }
+                ty::PredicateKind::Clause(ty::ClauseKind::Implies(..)) => {
+                    bug!("Implies is only used by the new solver")
+                }
                 ty::PredicateKind::Clause(ty::ClauseKind::UnstableFeature(_)) => {
                    unreachable!("unexpected higher ranked `UnstableFeature` goal")
                 }
@@ -809,6 +812,8 @@ impl<'a, 'tcx> ObligationProcessor for FulfillProcessor<'a, 'tcx> {
                         ProcessResult::Unchanged
                     }
                 }
+
+                ty::PredicateKind::Clause(ty::ClauseKind::Implies(..)) => { todo!() }
             },
         }
     }

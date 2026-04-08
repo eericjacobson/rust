@@ -53,6 +53,9 @@ pub enum ClauseKind<I: Interner> {
         #[type_visitable(ignore)]
         I::Symbol,
     ),
+
+    /// Rank-2 Polymorphism
+    Implies(I::Clauses, I::Clause),
 }
 
 impl<I: Interner> Eq for ClauseKind<I> {}
@@ -147,6 +150,10 @@ impl<I: Interner> fmt::Debug for ClauseKind<I> {
             }
             ClauseKind::UnstableFeature(feature_name) => {
                 write!(f, "UnstableFeature({feature_name:?})")
+            }
+            ClauseKind::Implies(asm, con) => {
+                asm.fmt(f)?;
+                con.fmt(f)
             }
         }
     }

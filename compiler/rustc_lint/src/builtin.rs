@@ -1512,6 +1512,7 @@ impl<'tcx> LateLintPass<'tcx> for TrivialConstraints {
                     ClauseKind::RegionOutlives(..) => "lifetime",
 
                     ClauseKind::UnstableFeature(_)
+                    | ty::ClauseKind::Implies(..)
                     // `ConstArgHasType` is never global as `ct` is always a param
                     | ClauseKind::ConstArgHasType(..)
                     // Ignore projections, as they can only be global
